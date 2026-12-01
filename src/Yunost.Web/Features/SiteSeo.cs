@@ -42,6 +42,17 @@ public static class SiteSeo
         app.MapMethods("/sitemap.xml", readMethods, () => publicUrl is null
             ? Results.NotFound()
             : Results.Content(sitemap.ToString(), "application/xml; charset=utf-8"));
+
+        if (publicUrl is null && app.Configuration.GetValue<bool>("Seo:EnableSitemapPreview"))
+        {
+            var preview = new XElement(ns + "urlset",
+                new XElement(ns + "url", new XElement(ns + "loc", "https://yunost.localhost/")));
+            app.MapMethods("/sitemap-preview.xml", readMethods, (HttpContext context) =>
+            {
+                context.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+                return Results.Content(preview.ToString(), "application/xml; charset=utf-8");
+            });
+        }
     }
 
     private static string? GetPublicUrl(string? value)

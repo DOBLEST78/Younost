@@ -44,7 +44,7 @@ async function main(){
  await rpc('review',owner.id,{id:actor.id,decision:'accepted'});await db.query('UPDATE yunost.profiles SET apples=1000 WHERE id=$1',[actor.id]);
  for(const dir of ['images','models'])for(const file of fs.readdirSync('src/Yunost.Web/SeedAssets/'+dir))if(file.endsWith('.webp')||file.endsWith('.glb'))objects.set((dir==='images'?'site/':'models/')+file,{data:fs.readFileSync('src/Yunost.Web/SeedAssets/'+dir+'/'+file),type:file.endsWith('.glb')?'model/gltf-binary':'image/webp'});
  const binary=process.env.DOTNET_BIN||'dotnet';
- const server=spawn(binary,['bin/Debug/net10.0/Yunost.Web.dll'],{cwd:path.resolve('src/Yunost.Web'),env:{...process.env,ASPNETCORE_ENVIRONMENT:'Development',ASPNETCORE_URLS:'http://127.0.0.1:5087',Supabase__Url:'http://127.0.0.1:'+stub.address().port,Supabase__PublishableKey:'sb_publishable_test',Supabase__SecretKey:'sb_secret_test',DataProtection__Path:path.resolve('verification/output/keys')}});
+ const server=spawn(binary,['bin/Debug/net10.0/Yunost.Web.dll'],{cwd:path.resolve('src/Yunost.Web'),env:{...process.env,ASPNETCORE_ENVIRONMENT:'Development',ASPNETCORE_URLS:'http://127.0.0.1:5087',Seo__EnableSitemapPreview:'true',Seo__PublicOrigin:'',Supabase__Url:'http://127.0.0.1:'+stub.address().port,Supabase__PublishableKey:'sb_publishable_test',Supabase__SecretKey:'sb_secret_test',DataProtection__Path:path.resolve('verification/output/keys')}});
  let logs='';server.stdout.on('data',b=>logs+=b);server.stderr.on('data',b=>logs+=b);
  const base='http://127.0.0.1:5087';
  try{
@@ -59,6 +59,14 @@ async function main(){
   const robots = await fetch(base + '/robots.txt');
   ok(robots.ok && !(await robots.text()).includes('Sitemap:'), 'Local robots has no sitemap URL');
   ok((await fetch(base + '/sitemap.xml')).status === 404, 'Sitemap awaits public domain');
+  const preview = await fetch(base + '/sitemap-preview.xml');
+  ok(preview.ok && preview.headers.get('x-robots-tag') === 'noindex, nofollow' &&
+    preview.headers.get('content-type').startsWith('application/xml') &&
+    /<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">\s*<url>\s*<loc>https:\/\/yunost\.localhost\/<\/loc>\s*<\/url>\s*<\/urlset>/.test(await preview.text()),
+    'Sitemap preview exposes only the local homepage and stays noindex');
+  const sourceMap = await fetch(base + '/js/pet3d.js.map');
+  ok(sourceMap.ok && (await sourceMap.json()).sources.some(source => source.endsWith('/Pet3D/viewer.js')),
+    '3D source map is served and includes the viewer');
   const client=()=>{let cookie='';return async(url,method='GET',body,headers={})=>{const r=await fetch(base+'/api/'+url,{method,headers:{'X-Yunost-Request':'1','Content-Type':'application/json',Cookie:cookie,...headers},body:body===undefined?undefined:JSON.stringify(body)});if(r.headers.get('set-cookie'))cookie=r.headers.get('set-cookie').split(';')[0];return{status:r.status,data:await r.json(),cookie};};};
   const guest=client(),admin=client(),member=client();
   ok((await guest('shop/products')).status===401,'HTTP shop requires login');
@@ -81,13 +89,16 @@ async function main(){
   const model=await fetch(base+'/assets/models/hedgehog.glb');ok(model.ok&&Buffer.from(await model.arrayBuffer()).subarray(0,4).toString()==='glTF','GLB served from Storage proxy');
   if(process.env.TEST_BROWSER==='1'){
    const {chromium}=require('playwright');
-   const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,headless:true,args:['--enable-unsafe-swiftshader']});
+   const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
    try{
     const page=await browser.newPage({viewport:{width:1440,height:1050},deviceScaleFactor:1});let errors=[];page.on('pageerror',e=>errors.push(e.message));
-    let petScriptRequested = false;
-    page.on('request', request => { if (request.url().endsWith('/js/pet3d.js')) petScriptRequested = true; });
+    const deferredScripts = new Set();
+    page.on('request', request => {
+      const path = new URL(request.url()).pathname;
+      if (['/js/pet3d.js','/js/admin.js','/js/community.js'].includes(path)) deferredScripts.add(path);
+    });
     await page.goto(base);await page.waitForFunction(()=>window.YunostAccount.ready);
-    ok(!petScriptRequested, 'Public home does not fetch the 3D viewer');
+    ok(deferredScripts.size === 0, 'Public home does not load the viewer, admin or community modules');
     await page.locator('.skip-link').focus();
     await page.keyboard.press('Enter');
     ok(await page.locator('main').evaluate(element => document.activeElement === element), 'Skip link focuses main content');
@@ -103,6 +114,12 @@ async function main(){
       await menuButton.evaluate(element => document.activeElement === element), 'Escape closes mobile navigation and restores focus');
     await page.setViewportSize({width:1440,height:1050});
     ok(await page.locator('a[href="#/shop"]').count()===0,'Guest navigation has no shop link');
+    await page.goto(base+'/#/services');
+    await page.locator('#service-grid img').first().scrollIntoViewIfNeeded();
+    await page.waitForFunction(()=>document.querySelector('#service-grid img')?.naturalWidth===840);
+    ok((await page.locator('#service-grid img').count())===9 &&
+      (await page.locator('#service-grid img').first().getAttribute('src')).startsWith('assets/optimized/'),
+      'Guest services display the optimized catalogue');
     await page.goto(base+'/#/shop');await page.waitForTimeout(200);
     ok(await page.locator('#product-grid').count()===0,'Direct guest shop route is locked');
     await page.goto(base+'/#/login');
@@ -123,6 +140,8 @@ async function main(){
     await page.goto(base+'/#/manage/products/new');await page.waitForSelector('#product-form');await page.locator('[name=modelKey]').selectOption('glasses');
     ok(await page.locator('[name=slot]').inputValue()==='eyes','Product form links 3D shape and slot');
     await page.goto(base+'/#/manage/new');await page.waitForSelector('#publication-form');
+    ok(await page.locator('#event-fields h2').textContent() === 'Мероприятие',
+      'Event editor uses a second-level heading');
     ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Mobile publication editor has no horizontal overflow');
     ok(errors.length===0,'No browser JavaScript errors');
    }finally{await browser.close();}

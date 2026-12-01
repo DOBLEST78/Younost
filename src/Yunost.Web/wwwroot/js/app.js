@@ -522,7 +522,8 @@ let pendingRegistrationCredentials = null;
       )
       .map(service => `
         <article class="service-card">
-          ${image(service.id, service.title)}
+          <img src="assets/optimized/${service.id}.webp" width="840" height="560"
+            alt="${esc(service.title)}" loading="lazy" decoding="async">
 
           <div class="card-body">
             <h2>${service.title}</h2>
@@ -1421,6 +1422,19 @@ let pendingRegistrationCredentials = null;
       : '/';
   }
 
+  function loadSection(module, route) {
+    const loading = '<p class="form-status" role="status" data-section-loading>Загрузка раздела…</p>';
+    module.then(() => {
+      if (routePath() === route) render(false);
+    }).catch(() => {
+      if (routePath() === route) {
+        const status = main.querySelector('[data-section-loading]');
+        if (status) status.textContent = 'Раздел не загрузился. Обновите страницу.';
+      }
+    });
+    return loading;
+  }
+
   function render(resetScroll = true) {
     window.YunostPet3D?.disposeAll();
     window.YunostAdmin?.cleanup();
@@ -1487,10 +1501,12 @@ let pendingRegistrationCredentials = null;
           '/manage/members'
         ].includes(route)
           ? account.render(route, shared)
-          : window.YunostAdmin.render(route, shared)
+          : window.YunostAdmin?.render(route, shared) ??
+            loadSection(import('./admin.js'), route)
       );
     } else if (communityRoute) {
-      content = window.YunostCommunity.render(route, shared);
+      content = window.YunostCommunity?.render(route, shared) ??
+        loadSection(import('./community.js'), route);
     } else if (personalRoute) {
       content = account.render(route, shared);
     } else if (view) {
@@ -1543,13 +1559,20 @@ let pendingRegistrationCredentials = null;
         '/manage/members'
       ].includes(route)
     ) {
-      window.YunostAdmin.mount(route);
+      window.YunostAdmin?.mount(route);
     }
 
     account.mount(route);
 
-    if (communityRoute || route === '/blog') {
-      window.YunostCommunity.mount(route, shared);
+    if (communityRoute) {
+      window.YunostCommunity?.mount(route, shared);
+    } else if (route === '/blog') {
+      const feed = main.querySelector('#community-content');
+      import('./community.js').then(() => {
+        if (feed?.isConnected && routePath() === route) window.YunostCommunity.mount(route, shared);
+      }).catch(() => {
+        if (feed?.isConnected) feed.textContent = 'Лента не загрузилась. Обновите страницу.';
+      });
     }
 
     if (

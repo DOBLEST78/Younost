@@ -91,6 +91,14 @@ curl.exe --ssl-no-revoke -fsS https://yunost.localhost/api/health
 
 Для обновления локальной сборки повторите `up -d --build` и проверку через HTTPS. Тот же проект Compose `yunost` продолжит использовать существующий том `yunost_session_keys`.
 
+## Демонстрация XML на локальном стенде
+
+Для локального профиля из корня проекта можно включить параметр `YUNOST_SITEMAP_PREVIEW=true` в оболочке перед запуском. Если порты 80 и 443 уже обслуживает соседний стек, проверяйте демонстрацию в отдельном проекте Compose со свободными loopback-портами и отдельной подсетью. В конфигурации сервиса `web` установите `Seo__EnableSitemapPreview=true`.
+
+Откройте `/sitemap-preview.xml` через HTTPS. XML показывает единственный адрес `https://yunost.localhost/` и отдаётся с заголовком `X-Robots-Tag: noindex, nofollow`. Обычная локальная карта `/sitemap.xml` возвращает 404, главная сохраняет HTTP `noindex`, а `robots.txt` не объявляет карту. [Скриншот демонстрации](../docs/audit/screenshots/sitemap-preview.png)
+
+При заданном публичном `Seo:PublicOrigin` демонстрационный адрес отключён. Публичные `robots.txt`, canonical и `/sitemap.xml` используют один и тот же HTTPS-origin. Hash-маршруты и закрытые страницы в карту не входят.
+
 ## Публичный запуск
 
 На целевом сервере направьте DNS-записи подтверждённого домена на хост и откройте входящие TCP-порты 80 и 443. Если есть AAAA-запись, она должна вести на доступный IPv6-адрес этого же сервера. Caddy обслуживает HTTPS, перенаправляет HTTP и сохраняет сертификаты в томах `caddy_data` и `caddy_config`. Сохраняйте эти тома и `session_keys` при обновлениях. [Документация Caddy по автоматическому HTTPS](https://caddyserver.com/docs/automatic-https)
