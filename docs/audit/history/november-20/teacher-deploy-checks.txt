@@ -1,0 +1,43 @@
+Working directory: yunost-website-deploy/
+
+> docker compose config --quiet (fixture environment)
+exit code: 0
+
+> docker compose up -d --build --wait
+ Image yunost-website-deploy-web Built
+ Container yunost-website-deploy-web-1 Started
+ Container yunost-website-deploy-nginx-1 Started
+ Container yunost-website-deploy-web-1 Healthy
+ Container yunost-website-deploy-nginx-1 Healthy
+exit code: 0
+
+> docker compose exec -T nginx nginx -t
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+exit code: 0
+
+> docker compose ps
+SERVICE   STATUS         PORTS
+nginx     Up 1 second    127.0.0.1:8080->80/tcp, 127.0.0.1:8443->443/tcp
+web       Up 2 seconds   8080/tcp
+exit code: 0
+
+> HTTP redirect from port 8080
+HTTP/1.1 301 Moved Permanently
+Location: https://yunost.localhost:8443/
+exit code: 0
+
+> HTTPS response on port 8443
+HTTP/1.1 200 OK
+Strict-Transport-Security: max-age=2592000
+exit code: 0
+
+> HTTPS /api/health (isolated fixture)
+{"status":"ok","stage":"supabase","accountsEnabled":false}
+exit code: 0
+
+> Original HTTPS /api/health (main project)
+{"status":"ok","stage":"supabase","accountsEnabled":true}
+exit code: 0
+
+Original compose.yaml: SHA-256 unchanged.

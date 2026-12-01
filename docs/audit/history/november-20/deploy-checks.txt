@@ -1,0 +1,52 @@
+> docker compose config --quiet (root compatibility)
+exit code: 0
+
+> docker compose -f deploy/compose/local.yaml config --quiet
+exit code: 0
+
+> docker compose -f compose.production.yaml config --quiet (fixture environment)
+exit code: 0
+
+> docker compose up -d --no-build (root)
+ Container yunost-nginx-1 Running
+ Container yunost-web-1 Running
+exit code: 0
+
+> docker compose exec -T nginx nginx -t
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+exit code: 0
+
+> Local HTTPS /api/health and Storage logo
+{"status":"ok","stage":"supabase","accountsEnabled":true}
+Storage HTTP 200
+exit code: 0
+
+> Portable production.yaml config --quiet (deploy files only)
+exit code: 0
+
+> Portable production: docker compose up -d --wait (loopback)
+ Container yunost-deploy-smoke-web-1 Running
+ Container yunost-deploy-smoke-caddy-1 Started
+ Container yunost-deploy-smoke-caddy-1 Healthy
+ Container yunost-deploy-smoke-web-1 Healthy
+exit code: 0
+
+> Portable production: caddy validate
+Valid configuration
+exit code: 0
+
+> Caddy loopback HTTP redirect (port 8081)
+HTTP/1.1 308 Permanent Redirect
+Location: https://yunost.localhost/
+exit code: 0
+
+> Caddy loopback HTTPS (port 8445, temporary CA)
+HTTP/1.1 200 OK
+Strict-Transport-Security: max-age=2592000
+Via: 1.1 Caddy
+exit code: 0
+
+> Caddy loopback HTTPS /api/health (no Supabase data)
+{"status":"ok","stage":"supabase","accountsEnabled":false}
+exit code: 0

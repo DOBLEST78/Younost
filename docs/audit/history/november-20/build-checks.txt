@@ -1,0 +1,25 @@
+> dotnet build Yunost.slnx -c Debug
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+Time Elapsed 00:00:07.60
+exit code: 0
+
+> dotnet build Yunost.slnx -c Release
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+Time Elapsed 00:00:06.50
+exit code: 0
+
+> TEST_BROWSER=1 npm test (Edge)
+40 SQL checks passed
+✓ Owner login through ASP.NET
+✓ Admin members API
+✓ Skip link focuses main content
+✓ Mobile home has no horizontal overflow
+✓ Live 3D hedgehog rendered after login
+✓ Mobile publication editor has no horizontal overflow
+✓ No browser JavaScript errors
+TOTAL 74 checks passed
+exit code: 0

@@ -1,0 +1,27 @@
+> docker compose config --quiet
+exit code: 0
+
+> docker compose -f compose.production.yaml config --no-interpolate --quiet
+exit code: 0
+
+> docker compose exec -T nginx nginx -t
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+exit code: 0
+
+> docker compose ps
+NAME             IMAGE                 STATUS          PORTS
+yunost-nginx-1   nginx:stable-alpine   Up 14 minutes   127.0.0.1:80->80/tcp, 127.0.0.1:443->443/tcp
+yunost-web-1     yunost-web            Up 13 minutes   8080/tcp
+exit code: 0
+
+> curl.exe -fsSI http://yunost.localhost/
+HTTP/1.1 301 Moved Permanently
+Location: https://yunost.localhost/
+exit code: 0
+
+> curl.exe --ssl-no-revoke -fsSI https://yunost.localhost/
+HTTP/1.1 200 OK
+Strict-Transport-Security: max-age=2592000
+X-Robots-Tag: noindex, nofollow
+exit code: 0
