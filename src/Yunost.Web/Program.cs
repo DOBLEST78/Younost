@@ -104,7 +104,7 @@ app.Use(async (context, next) =>
 
     await next();
 });
-app.UseDefaultFiles();
+app.MapSiteSeo();
 app.UseStaticFiles();
 app.UseRateLimiter();
 

@@ -3,6 +3,8 @@
 .git
 .github
 .tools
+deploy
+docs
 node_modules
 verification
 **/data
@@ -14,6 +16,7 @@ verification
 secrets
 credentials
 .env*
+**/b_secret_*
 *.zip
 *.log
 **/*.pfx

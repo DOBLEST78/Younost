@@ -46,10 +46,8 @@ jobs:
           DOTNET_BIN: dotnet
         run: npm test
 
-      - name: Run tests
-        env:
-          DOTNET_BIN: dotnet
-        run: npm test
+      - name: Verify Docker build
+        run: docker build --tag yunost-ci .
 
   docker:
     name: Build and publish Docker image
@@ -68,6 +66,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Enable ARM64 emulation
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -83,6 +86,9 @@ jobs:
         with:
           context: .
           push: true
+          platforms: linux/amd64,linux/arm64
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           tags: |
             ghcr.io/doblest78/younost:latest
             ghcr.io/doblest78/younost:${{ github.sha }}

@@ -1,4 +1,5 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+# The framework-dependent publish contains managed code and is shared by both runtime architectures.
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY src/Yunost.Web/Yunost.Web.csproj src/Yunost.Web/
 RUN dotnet restore src/Yunost.Web/Yunost.Web.csproj

@@ -13,6 +13,30 @@
   const header = document.querySelector('#header');
   const dialog = document.querySelector('#preview-dialog');
 
+  const description = document.querySelector('meta[name="description"]');
+  const homeDescription = description.content;
+  const publicDescriptions = {
+    '/': homeDescription,
+    '/about': 'Познакомьтесь с педагогическим отрядом «Юность» и его командой.',
+    '/blog': 'Истории, события и достижения педагогического отряда «Юность».',
+    '/services': 'Программы, игровые мероприятия и творческие занятия от команды «Юности».'
+  };
+
+  async function mountPet(root) {
+    const figure = root.querySelector('[data-pet3d]');
+    if (!figure) return;
+
+    try {
+      await import('./pet3d.js');
+      if (figure.isConnected && (root !== dialog || dialog.open)) {
+        window.YunostPet3D.mount(root);
+      }
+    } catch {
+      figure.querySelector('.pet3d-status').textContent =
+        '3D-модель не загрузилась. Показана иллюстрация.';
+    }
+  }
+
   let currentFilter = 'Все';
   let toastTimer;
   let catalogError = 'Загружаем коллекцию…';
@@ -230,7 +254,7 @@ let pendingRegistrationCredentials = null;
     header.classList.remove('menu-open');
 
     header.innerHTML = `
-      <a class="brand" href="#/" aria-label="Юность — главная">
+      <a class="brand" href="#/">
         ${image('logo', '', '', true)}
         <span>
           <strong>Юность</strong>
@@ -1477,30 +1501,20 @@ let pendingRegistrationCredentials = null;
       content = notFound();
     }
 
-    document.title = `${
-      adminRoute
-        ? 'Управление сайтом'
-        : view
-          ? view[0]
-          : route.startsWith('/article/') ||
-            route.startsWith('/post/')
-            ? 'История отряда'
-            : route === '/transactions'
-              ? 'История яблок'
-              : 'Страница не найдена'
-    } — Юность`;
-
-        // Запрещаем индексацию закрытых страниц
-    const privatePage =
-      adminRoute ||
-      personalRoute ||
-      accountRoutes.includes(route) ||
-      route === '/auth' ||
-      route === '/register';
+    const news = route.startsWith('/article/')
+      ? catalog.news.find(item => item.id === route.slice(9))
+      : undefined;
+    const publicDescription = publicDescriptions[route] ?? news?.description;
+    description.content = publicDescription ?? homeDescription;
+    const title = adminRoute ? 'Управление сайтом'
+      : news?.title ?? view?.[0] ??
+        (route === '/transactions' ? 'История яблок' :
+          communityRoute ? 'Новостник' : 'Страница не найдена');
+    document.title = route === '/' ? 'Педагогический отряд «Юность»' : `${title} — Юность`;
 
     let robotsMeta = document.querySelector('meta[name="robots"]');
 
-    if (privatePage) {
+    if (!publicDescription) {
       if (!robotsMeta) {
         robotsMeta = document.createElement('meta');
         robotsMeta.name = 'robots';
@@ -1545,7 +1559,7 @@ let pendingRegistrationCredentials = null;
       loadCatalog();
     }
 
-    window.YunostPet3D?.mount(main);
+    mountPet(main);
     window.YunostForms.mount();
 
     if (resetScroll) {
@@ -1664,8 +1678,23 @@ let pendingRegistrationCredentials = null;
     `;
 
     dialog.showModal();
-    window.YunostPet3D?.mount(dialog);
+    mountPet(dialog);
   }
+
+  function setMenuExpanded(button, expanded) {
+    header.classList.toggle('menu-open', expanded);
+    button.setAttribute('aria-expanded', String(expanded));
+    button.setAttribute('aria-label', expanded ? 'Закрыть меню' : 'Открыть меню');
+    button.innerHTML = icon(expanded ? 'close' : 'menu');
+  }
+
+  header.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !header.classList.contains('menu-open')) return;
+
+    const button = header.querySelector('[data-action="menu"]');
+    setMenuExpanded(button, false);
+    button.focus();
+  });
 
   document.addEventListener('click', async event => {
     const target = event.target.closest('a,button');
@@ -1679,21 +1708,7 @@ let pendingRegistrationCredentials = null;
     }
 
     if (target.dataset.action === 'menu') {
-      const expanded = header.classList.toggle('menu-open');
-
-      target.setAttribute(
-        'aria-expanded',
-        String(expanded)
-      );
-
-      target.setAttribute(
-        'aria-label',
-        expanded ? 'Закрыть меню' : 'Открыть меню'
-      );
-
-      target.innerHTML = icon(
-        expanded ? 'close' : 'menu'
-      );
+      setMenuExpanded(target, !header.classList.contains('menu-open'));
     }
 
     if (target.dataset.action === 'close-dialog') {

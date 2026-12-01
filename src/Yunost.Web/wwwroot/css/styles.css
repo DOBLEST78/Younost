@@ -1,8 +1,9 @@
+@font-face{font-family:'Marck Script';src:url('../assets/fonts/MarckScript-Regular.ttf') format('truetype');font-weight:400;font-display:swap}
 @font-face{font-family:Onest;src:url('../assets/fonts/Onest-Regular.ttf') format('truetype');font-weight:400;font-display:swap}
 @font-face{font-family:Onest;src:url('../assets/fonts/Onest-Medium.ttf') format('truetype');font-weight:500;font-display:swap}
 @font-face{font-family:Onest;src:url('../assets/fonts/Onest-SemiBold.ttf') format('truetype');font-weight:600;font-display:swap}
 @font-face{font-family:Onest;src:url('../assets/fonts/Onest-Bold.ttf') format('truetype');font-weight:700;font-display:swap}
-:root{--ink:#142e43;--muted:#617684;--paper:#f5f9fb;--cyan:#a4e4ee;--blue:#176f94;--soft:#e6f3f7;--line:#dce7ec;--radius:26px;--shadow:0 18px 60px #06192826}
+:root{--ink:#142e43;--muted:#536b7b;--paper:#f5f9fb;--cyan:#a4e4ee;--blue:#176f94;--soft:#e6f3f7;--line:#dce7ec;--radius:26px;--shadow:0 18px 60px #06192826}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{scroll-behavior:smooth;scroll-padding-top:24px}

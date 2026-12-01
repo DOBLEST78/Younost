@@ -1,3 +1,0 @@
-User-agent: *
-Disallow: /api/
-Sitemap: https://example.com/sitemap.xml

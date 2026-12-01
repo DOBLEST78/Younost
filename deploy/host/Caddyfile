@@ -1,0 +1,11 @@
+{
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$SITE_DOMAIN} {
+	@compressible not path /api /api/*
+	encode @compressible zstd gzip
+	reverse_proxy web:8080
+}

@@ -1,0 +1,60 @@
+name: yunost
+
+services:
+  web:
+    image: ${YUNOST_IMAGE:-ghcr.io/doblest78/younost:latest}
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Seo__PublicOrigin: https://${SITE_DOMAIN:?Set SITE_DOMAIN}
+      AllowedHosts: ${SITE_DOMAIN:?Set SITE_DOMAIN}
+      ReverseProxy__KnownProxies__0: ${YUNOST_PUBLIC_PROXY_IP:-172.29.77.10}
+      Supabase__Url: ${SUPABASE_URL:?Set SUPABASE_URL}
+      Supabase__PublishableKey: ${SUPABASE_PUBLISHABLE_KEY:?Set SUPABASE_PUBLISHABLE_KEY}
+      Supabase__SecretKeyFile: /run/secrets/supabase_secret
+      DataProtection__Path: /app/data/keys
+    secrets:
+      - supabase_secret
+    volumes:
+      - session_keys:/app/data
+    networks:
+      - appnet
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  caddy:
+    image: caddy:2
+    depends_on:
+      - web
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?Set SITE_DOMAIN}
+    volumes:
+      - ../host/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      appnet:
+        ipv4_address: ${YUNOST_PUBLIC_PROXY_IP:-172.29.77.10}
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
+secrets:
+  supabase_secret:
+    file: ${SUPABASE_SECRET_FILE:?Set SUPABASE_SECRET_FILE}
+
+volumes:
+  session_keys:
+  caddy_data:
+  caddy_config:
+
+networks:
+  appnet:
+    ipam:
+      config:
+        - subnet: ${YUNOST_PUBLIC_SUBNET:-172.29.77.0/24}

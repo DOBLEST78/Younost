@@ -49,6 +49,16 @@ async function main(){
  const base='http://127.0.0.1:5087';
  try{
   for(let i=0;i<120;i++){try{if((await fetch(base+'/api/health')).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));if(i===119)throw Error(logs);}
+  for (const path of ['/', '/index.html']) {
+    const page = await fetch(base + path);
+    const html = await page.text();
+    ok(page.ok && page.headers.get('x-robots-tag') === 'noindex, nofollow' &&
+      html.includes('<h1>Педагогический отряд «Юность»</h1>') &&
+      !html.includes('rel="canonical"'), 'Local HTML has a fallback heading and no public canonical at ' + path);
+  }
+  const robots = await fetch(base + '/robots.txt');
+  ok(robots.ok && !(await robots.text()).includes('Sitemap:'), 'Local robots has no sitemap URL');
+  ok((await fetch(base + '/sitemap.xml')).status === 404, 'Sitemap awaits public domain');
   const client=()=>{let cookie='';return async(url,method='GET',body,headers={})=>{const r=await fetch(base+'/api/'+url,{method,headers:{'X-Yunost-Request':'1','Content-Type':'application/json',Cookie:cookie,...headers},body:body===undefined?undefined:JSON.stringify(body)});if(r.headers.get('set-cookie'))cookie=r.headers.get('set-cookie').split(';')[0];return{status:r.status,data:await r.json(),cookie};};};
   const guest=client(),admin=client(),member=client();
   ok((await guest('shop/products')).status===401,'HTTP shop requires login');
@@ -71,14 +81,33 @@ async function main(){
   const model=await fetch(base+'/assets/models/hedgehog.glb');ok(model.ok&&Buffer.from(await model.arrayBuffer()).subarray(0,4).toString()==='glTF','GLB served from Storage proxy');
   if(process.env.TEST_BROWSER==='1'){
    const {chromium}=require('playwright');
-   const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,headless:true,args:['--no-sandbox','--no-zygote','--single-process','--enable-unsafe-swiftshader']});
+   const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,headless:true,args:['--enable-unsafe-swiftshader']});
    try{
     const page=await browser.newPage({viewport:{width:1440,height:1050},deviceScaleFactor:1});let errors=[];page.on('pageerror',e=>errors.push(e.message));
+    let petScriptRequested = false;
+    page.on('request', request => { if (request.url().endsWith('/js/pet3d.js')) petScriptRequested = true; });
     await page.goto(base);await page.waitForFunction(()=>window.YunostAccount.ready);
+    ok(!petScriptRequested, 'Public home does not fetch the 3D viewer');
+    await page.locator('.skip-link').focus();
+    await page.keyboard.press('Enter');
+    ok(await page.locator('main').evaluate(element => document.activeElement === element), 'Skip link focuses main content');
+    await page.setViewportSize({width:390,height:844});
+    ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth), 'Mobile home has no horizontal overflow');
+    const menuButton = page.locator('[data-action=menu]');
+    await menuButton.focus();
+    await page.keyboard.press('Enter');
+    ok(await menuButton.getAttribute('aria-expanded') === 'true', 'Keyboard opens mobile navigation');
+    await page.locator('#main-nav a').first().focus();
+    await page.keyboard.press('Escape');
+    ok(await menuButton.getAttribute('aria-expanded') === 'false' &&
+      await menuButton.evaluate(element => document.activeElement === element), 'Escape closes mobile navigation and restores focus');
+    await page.setViewportSize({width:1440,height:1050});
     ok(await page.locator('a[href="#/shop"]').count()===0,'Guest navigation has no shop link');
     await page.goto(base+'/#/shop');await page.waitForTimeout(200);
     ok(await page.locator('#product-grid').count()===0,'Direct guest shop route is locked');
-    await page.goto(base+'/#/login');await page.locator('[name=email]').fill(actor.email);await page.locator('[name=password]').fill(actor.password);await page.locator('#login-form button[type=submit]').click();
+    await page.goto(base+'/#/login');
+    ok(await page.locator('meta[name=robots]').getAttribute('content') === 'noindex, nofollow', 'Login route sets noindex');
+    await page.locator('[name=email]').fill(actor.email);await page.locator('[name=password]').fill(actor.password);await page.locator('#login-form button[type=submit]').click();
     await page.waitForSelector('.pet3d-ready',{timeout:30000});
     ok(await page.locator('.pet3d canvas').count()===1,'Live 3D hedgehog rendered after login');
     await page.screenshot({path:'verification/output/profile-desktop.png',fullPage:true});
@@ -88,7 +117,8 @@ async function main(){
     await page.locator('[data-action="close-dialog"]').click();await page.setViewportSize({width:390,height:844});await page.goto(base+'/#/wardrobe');await page.waitForSelector('.pet3d-ready');
     ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Mobile wardrobe has no horizontal overflow');
     await page.screenshot({path:'verification/output/wardrobe-mobile.png',fullPage:true});
-    await page.locator('.account-entry').click();await page.locator('[data-account-action=logout]').click();await page.waitForSelector('#login-form');
+    await page.goto(base+'/#/profile');
+    await page.locator('[data-account-action=logout]').click();await page.waitForSelector('#login-form');
     await page.locator('[name=email]').fill(owner.email);await page.locator('[name=password]').fill(owner.password);await page.locator('#login-form button[type=submit]').click();await page.waitForSelector('.profile-manage');
     await page.goto(base+'/#/manage/products/new');await page.waitForSelector('#product-form');await page.locator('[name=modelKey]').selectOption('glasses');
     ok(await page.locator('[name=slot]').inputValue()==='eyes','Product form links 3D shape and slot');
